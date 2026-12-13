@@ -59,6 +59,11 @@ struct Functions {
 Functions g_core;
 std::atomic<HWND> g_window{nullptr};
 
+// Why the core did not start, for the interface to show: what Windows said
+// when the library would not load, and what zh_start returned.
+std::atomic<DWORD> g_load_error{0};
+std::atomic<int32_t> g_start_status{0};
+
 // What zh_host_read answers for a message the interface should hear too.
 constexpr int32_t kForInterface = 0;
 
@@ -131,9 +136,14 @@ std::vector<uint8_t> TakeBytes(uint8_t* bytes, size_t size) {
 }  // namespace
 
 bool CoreHost::Load(HWND window) {
-  HMODULE library = ::LoadLibraryExW(L"zerohop_ffi.dll", nullptr,
-                                     LOAD_LIBRARY_SEARCH_APPLICATION_DIR);
+  // The library itself only from next to zerohop.exe, and what it needs from
+  // Windows only from System32. Without System32 the search for those fails
+  // too, for each one not already loaded.
+  HMODULE library = ::LoadLibraryExW(
+      L"zerohop_ffi.dll", nullptr,
+      LOAD_LIBRARY_SEARCH_APPLICATION_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32);
   if (library == nullptr) {
+    g_load_error.store(::GetLastError());
     return false;
   }
   Functions found;
@@ -153,8 +163,10 @@ bool CoreHost::Load(HWND window) {
       Find(library, "zh_dib_from_bgra", found.dib_from_bgra) &&
       Find(library, "zh_free_bytes", found.free_bytes);
   if (!complete) {
+    g_load_error.store(ERROR_PROC_NOT_FOUND);
     return false;
   }
+  g_load_error.store(0);
   g_core = found;
   g_window.store(window);
   return true;
@@ -168,6 +180,7 @@ CoreHost::Started CoreHost::Start(const std::wstring& state_dir,
   const std::string state = Utf8FromUtf16(state_dir.c_str());
   const std::string files = Utf8FromUtf16(folder.c_str());
   if (state.empty() || files.empty()) {
+    g_start_status.store(-1);
     return Started::kFailed;
   }
   uint8_t secret[kSecretSize] = {};
@@ -189,12 +202,25 @@ CoreHost::Started CoreHost::Start(const std::wstring& state_dir,
   const int32_t started =
       g_core.start(state.c_str(), files.c_str(), secret, kSecretSize, &Received);
   ::SecureZeroMemory(secret, sizeof(secret));
+  g_start_status.store(started);
   if (started != 0) {
     return Started::kFailed;
   }
   // A device key that will not open is the interface's to explain.
   g_core.bootstrap();
   return Started::kRunning;
+}
+
+std::string CoreHost::Failure() {
+  const DWORD load = g_load_error.load();
+  if (load != 0) {
+    return "load " + std::to_string(load);
+  }
+  const int32_t start = g_start_status.load();
+  if (start != 0) {
+    return "start " + std::to_string(start);
+  }
+  return std::string();
 }
 
 std::string CoreHost::Take(LPARAM lparam, Listener& listener) {

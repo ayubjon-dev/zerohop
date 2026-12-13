@@ -48,6 +48,10 @@ class CoreHost {
   static Started Start(const std::wstring& state_dir,
                        const std::wstring& folder);
 
+  // Why the last Load or Start failed, such as "load 126" with the Windows
+  // error or "start 2" with what the core returned. Empty when neither did.
+  static std::string Failure();
+
   // Reads a message posted as kMessage and makes the matching call. Returns
   // the message when the interface should hear it too, or an empty string.
   static std::string Take(LPARAM lparam, Listener& listener);

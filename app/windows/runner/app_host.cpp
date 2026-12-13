@@ -309,9 +309,8 @@ void AppHost::StartCore() {
   // Opening the key and starting to listen takes a moment, which the window
   // does not wait for.
   std::thread([window, state, folder]() {
-    const CoreHost::Started result =
-        state.empty() || folder.empty() ? CoreHost::Started::kFailed
-                                        : CoreHost::Start(state, folder);
+    // Start also refuses an empty path, and records why.
+    const CoreHost::Started result = CoreHost::Start(state, folder);
     ::PostMessageW(window, kStartedMessage, static_cast<WPARAM>(result), 0);
   }).detach();
 }
@@ -336,6 +335,10 @@ EncodableMap AppHost::AttachAnswer() const {
   EncodableMap answer;
   answer[EncodableValue("state")] = EncodableValue(
       StartedName(started_.value_or(CoreHost::Started::kFailed)));
+  if (started_ != CoreHost::Started::kRunning) {
+    // Shown under the message, so that a report can say what went wrong.
+    answer[EncodableValue("detail")] = EncodableValue(CoreHost::Failure());
+  }
   // Windows does not ask the owner before an app reads the clipboard, and
   // files copied elsewhere can always be pasted.
   answer[EncodableValue("access")] = EncodableValue("allow");

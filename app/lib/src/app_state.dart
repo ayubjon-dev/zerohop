@@ -44,6 +44,9 @@ class AppState extends ChangeNotifier {
 
   Snapshot? snapshot;
   String? fatal;
+
+  /// What the system said about [fatal], for a report. Often empty.
+  String fatalDetail = '';
   Screen screen = Screen.home;
   String? selected;
   Message? toast;
@@ -132,6 +135,7 @@ class AppState extends ChangeNotifier {
       await _finishStartup();
     } on CoreError catch (error) {
       fatal = error.kind;
+      fatalDetail = error.detail;
       notifyListeners();
     }
   }
@@ -158,7 +162,9 @@ class AppState extends ChangeNotifier {
     final answer = await platform.attachCore(core.receive);
     final state = answer['state'] as String?;
     if (state == 'key_unavailable') return false;
-    if (state != 'running') throw const CoreError('start');
+    if (state != 'running') {
+      throw CoreError('start', answer['detail'] as String? ?? '');
+    }
     clipboardAccess = answer['access'] as String? ?? clipboardAccess;
     filesState = answer['files'] as String? ?? filesState;
     return true;
@@ -195,6 +201,7 @@ class AppState extends ChangeNotifier {
   /// Tries again after the system would not hand over the device key.
   Future<void> retryStartup() async {
     fatal = null;
+    fatalDetail = '';
     notifyListeners();
     await init();
   }
@@ -202,12 +209,14 @@ class AppState extends ChangeNotifier {
   /// The key can never be opened again, so this device starts as new.
   Future<void> startOverAfterLostKey() async {
     fatal = null;
+    fatalDetail = '';
     notifyListeners();
     try {
       await core.call('start_over');
       await _finishStartup();
     } on CoreError catch (error) {
       fatal = error.kind;
+      fatalDetail = error.detail;
       notifyListeners();
     }
   }
