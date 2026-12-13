@@ -78,7 +78,7 @@ Map<String, dynamic> _snapshot() => {
   List<MethodCall> asked,
   List<MethodCall> bonjour,
 })
-_app({String started = 'running'}) {
+_app({String started = 'running', String? detail}) {
   final asked = <MethodCall>[];
   final bonjour = <MethodCall>[];
   TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -94,7 +94,12 @@ _app({String started = 'running'}) {
       ) async {
         asked.add(call);
         return switch (call.method) {
-          'attach' => {'state': started, 'access': 'ask', 'files': 'disabled'},
+          'attach' => {
+            'state': started,
+            'access': 'ask',
+            'files': 'disabled',
+            'detail': ?detail,
+          },
           _ => null,
         };
       });
@@ -167,6 +172,14 @@ void main() {
     final app = _app(started: 'key_unavailable');
     await app.state.init();
     expect(app.state.fatal, 'key_unavailable');
+    expect(app.core.calls, isEmpty);
+  });
+
+  test('a core that would not start says why', () async {
+    final app = _app(started: 'failed', detail: 'load 126');
+    await app.state.init();
+    expect(app.state.fatal, 'start');
+    expect(app.state.fatalDetail, 'load 126');
     expect(app.core.calls, isEmpty);
   });
 

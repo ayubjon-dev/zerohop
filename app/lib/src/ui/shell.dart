@@ -93,6 +93,16 @@ class _Fatal extends StatelessWidget {
               textAlign: TextAlign.center,
               style: zText(17, color: context.z.ink),
             ),
+            // The message alone says nothing about why the core did not
+            // start; this is what a report needs.
+            if (kind == 'start' && state.fatalDetail.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              SelectableText(
+                state.fatalDetail,
+                textAlign: TextAlign.center,
+                style: zText(13, color: context.z.muted),
+              ),
+            ],
             if (kind == 'key_unavailable') ...[
               const SizedBox(height: 20),
               ZButton(
