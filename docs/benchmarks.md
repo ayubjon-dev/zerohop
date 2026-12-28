@@ -89,7 +89,7 @@ Measured again on 2026-11-11 on the same Mac, now that closing the window lets t
 | Window closed after it had been open | 62 MB | 67 MB | 0.0% |
 | Started without a window, as at login (simulated by a test build) | 36 MB | not measured | not measured |
 
-The footprint is what Activity Monitor shows as Memory. For the first half minute with the window open, drawing takes up to about 280 MB, mostly graphics memory, which the renderer gives back afterwards. After the window has been open once, the engine keeps about 15 MB of graphics memory. Windows cannot let the interface go without stopping the engine, because its Flutter embedding offers no other way, so it is unchanged. On Android the service already runs without the interface; it now passes the system's requests to free memory on to Flutter while no screen is open, which has not been measured.
+The footprint is what Activity Monitor shows as Memory. For the first half minute with the window open, drawing takes up to about 280 MB, mostly graphics memory, which the renderer gives back afterwards. After the window has been open once, the engine keeps about 15 MB of graphics memory. Windows could not let the interface go at that point without stopping the engine, because its Flutter embedding offers no other way; what changed there later is below. On Android the service already runs without the interface; it now passes the system's requests to free memory on to Flutter while no screen is open, which has not been measured.
 
 All of these are above the 30 MB target for an idle service, because a Flutter engine stays loaded. Reaching it needs a background mode without Flutter.
 
@@ -103,3 +103,5 @@ Measured on 2026-11-12 on the same Mac, with the owner's real circle (a Windows 
 | Half a minute and longer after closing it | 31 to 37 MB | 0.0% |
 
 The login start was made by opening the app with the same Apple event macOS sends to a login item, so it took the same path. Opening the window again starts a new engine, and closing it frees the memory again. Two rounds of opening and closing the window gave the same picture. What stays after the window has been open once is mostly memory the system allocator keeps for reuse, 17 to 20 MB against about 8 MB actually in use, so the 30 MB target is met while Zerohop runs as it starts at login, and slightly missed after the window has been open, until the next login.
+
+Windows now works the same way as the Mac: the core, finding devices, the shared clipboard and pasting files run in Zerohop's own C++ code, and Flutter only while the window is open. Before this change Zerohop took about 90 MB in Task Manager on the owner's Windows computer with the window closed. The new version was tried on that computer on 2026-12-14 and works, but its memory has not been measured yet, so whether it meets the 30 MB target there is not known.
