@@ -1,5 +1,13 @@
 Draft made by the release workflow from `{tag}`. Check the files and edit these notes before publishing.
 
+## New in 0.2.0
+
+- **Lighter in the background.** With the window closed, Zerohop on macOS and Windows no longer keeps its interface in memory. On the developer's Mac that took it from 62 MB to between 31 and 37 MB, and to between 13 and 16 MB when it starts at login and the window stays closed.
+- **Updated libraries.** This version replaces libraries in which vulnerabilities have been reported since 0.1.0, so updating is recommended on every device.
+- **Windows tells more when it cannot start.** If Zerohop's core does not load, the start screen shows a short code to include in a report.
+
+Devices with 0.1.0 and 0.2.0 work together, so you can update them in any order. Your circle, history and settings stay.
+
 ## Installing
 
 **Windows 10 or later:** run `Zerohop-{version}-windows-x64-setup.exe`. It installs for you alone with no administrator rights; its first window offers all users instead. Until the installer is signed, Windows SmartScreen warns first: choose More info, then Run anyway.

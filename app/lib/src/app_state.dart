@@ -44,6 +44,9 @@ class AppState extends ChangeNotifier {
 
   Snapshot? snapshot;
   String? fatal;
+
+  /// What the system said about [fatal], for a report. Often empty.
+  String fatalDetail = '';
   Screen screen = Screen.home;
   String? selected;
   Message? toast;
@@ -132,6 +135,7 @@ class AppState extends ChangeNotifier {
       await _finishStartup();
     } on CoreError catch (error) {
       fatal = error.kind;
+      fatalDetail = error.detail;
       notifyListeners();
     }
   }
@@ -145,7 +149,7 @@ class AppState extends ChangeNotifier {
         ? support
         : '$support${Platform.pathSeparator}profile-$profile';
     final folder = await _defaultFolder(profile);
-    final secret = await _deviceSecret(stateDir);
+    final secret = await _deviceSecret();
     if (platform.sealsDeviceKey && secret == null) return false;
     core.start(stateDir: stateDir, defaultFolder: folder, keySecret: secret);
     return true;
@@ -158,30 +162,24 @@ class AppState extends ChangeNotifier {
     final answer = await platform.attachCore(core.receive);
     final state = answer['state'] as String?;
     if (state == 'key_unavailable') return false;
-    if (state != 'running') throw const CoreError('start');
+    if (state != 'running') {
+      throw CoreError('start', answer['detail'] as String? ?? '');
+    }
     clipboardAccess = answer['access'] as String? ?? clipboardAccess;
     filesState = answer['files'] as String? ?? filesState;
     return true;
   }
 
-  /// Where this device keeps its key and settings. On Windows the roaming
-  /// profile can be copied to other computers, so they stay in the local one.
-  Future<String> _stateBase() async {
-    final local = Platform.environment['LOCALAPPDATA'];
-    if (Platform.isWindows && local != null && local.isNotEmpty) {
-      return '$local\\Zerohop';
-    }
-    return (await getApplicationSupportDirectory()).path;
-  }
+  /// Where this device keeps its key and settings.
+  Future<String> _stateBase() async =>
+      (await getApplicationSupportDirectory()).path;
 
   /// The key store can be briefly unavailable while the system is starting.
-  Future<Uint8List?> _deviceSecret(String stateDir) async {
+  Future<Uint8List?> _deviceSecret() async {
     if (!platform.sealsDeviceKey) return null;
     for (var attempt = 0; attempt < 3; attempt++) {
       try {
-        final secret = Platform.isWindows
-            ? core.systemSecret(stateDir)
-            : await platform.deviceSecret();
+        final secret = await platform.deviceSecret();
         if (secret != null) return secret;
       } on PlatformException {
         // Treated like no answer: the caller reports it.
@@ -203,6 +201,7 @@ class AppState extends ChangeNotifier {
   /// Tries again after the system would not hand over the device key.
   Future<void> retryStartup() async {
     fatal = null;
+    fatalDetail = '';
     notifyListeners();
     await init();
   }
@@ -210,12 +209,14 @@ class AppState extends ChangeNotifier {
   /// The key can never be opened again, so this device starts as new.
   Future<void> startOverAfterLostKey() async {
     fatal = null;
+    fatalDetail = '';
     notifyListeners();
     try {
       await core.call('start_over');
       await _finishStartup();
     } on CoreError catch (error) {
       fatal = error.kind;
+      fatalDetail = error.detail;
       notifyListeners();
     }
   }
@@ -303,9 +304,8 @@ class AppState extends ChangeNotifier {
     if (platform.clipboard == ClipboardSupport.none || platform.ownsCore) {
       return;
     }
-    // Windows may have been started out of sight at sign-in, so it hears the
-    // first answer even when it is off. Elsewhere everything starts off.
-    final known = _clipboardOn ?? (Platform.isWindows ? null : false);
+    // Everything starts off.
+    final known = _clipboardOn ?? false;
     if (enabled == known) return;
     _clipboardOn = enabled;
     // iOS gives the app no way to keep listening once it is out of sight.
