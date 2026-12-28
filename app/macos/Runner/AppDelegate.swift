@@ -21,7 +21,7 @@ class AppDelegate: FlutterAppDelegate {
       event?.eventID == kAEOpenApplication
       && event?.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem
     BackgroundMode.shared.start(visible: !atLogin)
-    super.applicationDidFinishLaunching(notification)
+    // No call to super: FlutterAppDelegate does not have this method.
   }
 
   override func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool {
