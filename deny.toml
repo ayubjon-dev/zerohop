@@ -6,6 +6,13 @@ all-features = true
 [advisories]
 version = 2
 yanked = "deny"
+ignore = [
+    # curve25519-dalek 4.1.3 comes only through spake2 =0.4.0, pinned for its
+    # wire format. The bug is in the AVX-512 code, which 4.x builds only with
+    # a nightly compiler, and every build we ship uses stable Rust. Remove
+    # once spake2 moves to curve25519-dalek 5.1 or later.
+    { id = "RUSTSEC-2026-0620", reason = "Only nightly builds of curve25519-dalek 4.x are affected; shipped builds use stable Rust" },
+]
 
 [licenses]
 version = 2

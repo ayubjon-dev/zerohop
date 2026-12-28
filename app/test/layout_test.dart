@@ -344,6 +344,10 @@ final Map<String, Setup> _scenarios = {
   'clip_unsupported': (s, r) => s.screen = Screen.settings,
   'key_unavailable': (s, r) => s.fatal = 'key_unavailable',
   'key_locked': (s, r) => s.fatal = 'key_locked',
+  'start_failed': (s, r) {
+    s.fatal = 'start';
+    s.fatalDetail = 'load 126';
+  },
   'notices': (s, r) {
     (r['me'] as Map)['removed'] = true;
     r['problem'] = 'folder_unavailable';
